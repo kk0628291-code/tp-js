@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Liste des examens</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: white;
+            font-family: Arial;
+            padding: 20px;
+        }
+        input, button {
+            padding: 5px;
+            margin: 5px;
+        }
+        input {
+            background-color: #2d2d44;
+            color: white;
+            border: 1px solid #444;
+        }
+        button {
+            background-color: #6c63ff;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            cursor: pointer;
+        }
+        .examen {
+            border: 1px solid #444;
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        .question {
+            border-left: 3px solid #6c63ff;
+            margin: 15px 0;
+            padding: 10px;
+        }
+        .proposition {
+            margin: 5px 0;
+        }
+        .correct {
+            color: #4caf50;
+            font-weight: bold;
+        }
+        .incorrect {
+            color: #f44336;
+            font-weight: bold;
+        }
+        .resultat-verif {
+            margin-top: 10px;
+            font-style: italic;
+        }
+        hr {
+            border-color: #444;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>📚 Examens enregistrés</h1>
+
+    <label>👤 Nom du propriétaire :</label>
+    <input type="text" id="proprietaire" placeholder="Ex: kawtar">
+    <button id="afficher">Afficher</button>
+
+    <div id="resultat"></div>
+
+    <script>
+        document.getElementById('afficher').addEventListener('click', () => {
+            const proprietaire = document.getElementById('proprietaire').value;
+            const key = 'examens_' + proprietaire;
+            const examens = JSON.parse(localStorage.getItem(key)) || [];
+            const resultatDiv = document.getElementById('resultat');
+            resultatDiv.innerHTML = '';
+
+            if (examens.length === 0) {
+                resultatDiv.innerHTML = '<p>❌ Aucun examen trouvé pour ce propriétaire.</p>';
+                return;
+            }
+
+            examens.forEach((exam) => {
+                const divExam = document.createElement('div');
+                divExam.className = 'examen';
+                divExam.innerHTML = `<h2>📖 ${exam.nom}</h2>
+                                     <p>⏱️ Durée: ${exam.duree} minutes</p>
+                                     <p>📄 Description: ${exam.description}</p>
+                                     <hr>`;
+
+                if (exam.questions.length === 0) {
+                    divExam.innerHTML += '<p><em>Aucune question pour le moment</em></p>';
+                } else {
+                    exam.questions.forEach((q, qIndex) => {
+                        const divQ = document.createElement('div');
+                        divQ.className = 'question';
+                        divQ.innerHTML = `<strong>❓ ${q.enonce}</strong> (${q.points} points, ${q.duree} secondes)<br>`;
+
+                        // Afficher les propositions avec des boutons radio
+                        q.propositions.forEach((p, pIndex) => {
+                            divQ.innerHTML += `
+                                <div class="proposition">
+                                    <input type="radio" name="q${qIndex}" value="${pIndex}">
+                                    <label>${p.texte}</label>
+                                </div>
+                            `;
+                        });
+
+                        // Ajouter un bouton "Vérifier" et une zone pour le résultat
+                        divQ.innerHTML += `
+                            <button class="btn-verifier" data-question="${qIndex}" data-examen="${exam.nom}">🔍 Vérifier ma réponse</button>
+                            <div id="resultat-q${qIndex}" class="resultat-verif"></div>
+                        `;
+
+                        divExam.appendChild(divQ);
+                    });
+                }
+
+                resultatDiv.appendChild(divExam);
+            });
+
+            // Ajouter les événements pour tous les boutons "Vérifier"
+            document.querySelectorAll('.btn-verifier').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const questionIndex = this.getAttribute('data-question');
+                    const examNom = this.getAttribute('data-examen');
+                    
+                    // Récupérer l'examen à nouveau
+                    const proprietaire = document.getElementById('proprietaire').value;
+                    const key = 'examens_' + proprietaire;
+                    const examens = JSON.parse(localStorage.getItem(key)) || [];
+                    const examen = examens.find(e => e.nom === examNom);
+                    
+                    if (examen) {
+                        const question = examen.questions[questionIndex];
+                        
+                        // Trouver quelle proposition a été sélectionnée
+                        const radios = document.querySelectorAll(`input[name="q${questionIndex}"]`);
+                        let selectedIndex = -1;
+                        radios.forEach((radio, idx) => {
+                            if (radio.checked) {
+                                selectedIndex = idx;
+                            }
+                        });
+                        
+                        const resultatDivQ = document.getElementById(`resultat-q${questionIndex}`);
+                        
+                        if (selectedIndex === -1) {
+                            resultatDivQ.innerHTML = '<span class="incorrect">⚠️ Veuillez sélectionner une réponse !</span>';
+                            resultatDivQ.style.color = '#ff9800';
+                        } else {
+                            const estCorrecte = question.propositions[selectedIndex].estCorrecte;
+                            if (estCorrecte) {
+                                resultatDivQ.innerHTML = '<span class="correct">✅ Bonne réponse ! +' + question.points + ' points</span>';
+                            } else {
+                                // Trouver la bonne réponse pour l'afficher
+                                const bonneReponse = question.propositions.find(p => p.estCorrecte === true);
+                                resultatDivQ.innerHTML = `<span class="incorrect">❌ Mauvaise réponse ! La bonne réponse était : "${bonneReponse.texte}"</span>`;
+                            }
+                        }
+                    }
+                });
+            });
+        });
+    </script>
+
+</body>
+</html>
